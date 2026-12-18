@@ -170,13 +170,30 @@ export class PauseMenu {
     this.ctx.events.emit('ui:pause', { paused: true });
   }
 
+  /**
+   * Take the mouse back after Resume. Chrome can refuse the first request right
+   * after Escape released the lock, so try again a few times until it sticks.
+   * If it never does, the next click on the game locks it (input.js).
+   */
+  _relock() {
+    const input = this.ctx.input;
+    let tries = 0;
+    const attempt = () => {
+      if (this.open || input?.pointerLocked || tries >= 6) return;
+      tries++;
+      input?.requestPointerLock?.();
+      setTimeout(attempt, tries < 3 ? 150 : 500);
+    };
+    attempt();
+  }
+
   close() {
     if (!this.open) return;
     this.open = false;
     const t = this.ctx.time;
     if (t) t.scale = this._prevScale ?? 1;
     this.ctx.peek('player')?.setControlEnabled?.(true);
-    this.ctx.input?.requestPointerLock?.();
+    this._relock();
     this.ctx.events.emit('ui:pause', { paused: false });
   }
 
