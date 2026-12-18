@@ -4,6 +4,8 @@
  * Every learner-visible message is listed in modkit/MODKIT.md.
  */
 
+import { getStyle, switchStyleAndReload } from '../style/index.js';
+
 const CSS = `
 /* LASER ARENA: the hurt edge glows magenta instead of blood red */
 .ow-blood, .ow-hitflash { filter: hue-rotate(290deg) saturate(1.3); }
@@ -243,11 +245,18 @@ export class LockPanel {
     const card = el('div', 'mk-card', r);
     const head = el('div', 'mk-head', card);
     el('h2', null, head, `${k.game.data.name} · Locks`);
+    // the look of the game (mods/look.js `style:`): one small button; the page reloads in the other look
+    const other = getStyle() === 'blocky' ? 'realistic' : 'blocky';
+    const lk = el('button', 'mk-x', head, `🎨 Look: ${getStyle()} → ${other}`);
+    lk.title = `Reload the game in the ${other} look. To keep it, write style: "${other}" in mods/look.js.`;
+    lk.dataset.role = 'look';
+    lk.addEventListener('click', () => switchStyleAndReload(other));
     const x = el('button', 'mk-x', head, 'Close · L');
     x.addEventListener('click', () => this.close());
 
     // problems in the mod files come first
     const probs = [...k.errors.map((e) => e.text)];
+    if (!k.look.ok) probs.push(...k.look.notes.map((n) => `mods/look.js · ${n}`));
     if (!k.game.ok && !k.files.game.error) probs.push(...k.game.notes.map((n) => `mods/game.js · ${n}`));
     if (probs.length) {
       const e = el('div', 'mk-err', card);

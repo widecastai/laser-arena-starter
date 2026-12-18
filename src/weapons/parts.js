@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isBlocky } from '../style/index.js';
 import {
   box,
   blob,
@@ -1213,6 +1214,23 @@ export function buildMagazine(asm, mats, o) {
  * Built centred on (0, 0, 0) in optic space; the caller positions it.
  */
 export function buildOptic(asm, o) {
+  if (!isBlocky()) return buildOpticReal(asm, o);
+  // STYLE blocky: no sight body (a solid box would hide the view when you aim). The reticle still floats where the sight was.
+  asm.add = function () { return this; }; // shadows Assembly.add for the next lines only
+  try {
+    const r = buildOpticReal(asm, o);
+    delete asm.add;
+    const y = o.y ?? 0, z = o.z ?? 0, rT = o.rTube ?? 0.0155;
+    const mat = o.matSteel ?? 'steel_black';
+    // a low flat mount under the reticle: seen from the side it reads as a sight, and aiming still has a clear view
+    const mount = new THREE.BoxGeometry(rT * 1.4, rT * 0.7, 0.04).toNonIndexed();
+    asm.add(mount, mat, { y: y - rT * 2.4, z });
+    mount.dispose();
+    return r;
+  } finally { if (Object.prototype.hasOwnProperty.call(asm, 'add')) delete asm.add; }
+}
+
+function buildOpticReal(asm, o) {
   const rTube = o.rTube ?? 0.0155;
   const len = o.len ?? 0.068;
   const matBody = o.matBody ?? 'alu';

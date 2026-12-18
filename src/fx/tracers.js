@@ -1,4 +1,6 @@
 import { P } from './atlas.js';
+import { isBlocky } from '../style/index.js';
+import { blockyBeam } from '../style/blocky/lasers.js';
 import { resetSpawn } from './particles.js';
 
 /**
@@ -25,6 +27,7 @@ export function spawnTracer(fx, from, to, speed, opts) {
   let dz = to.z - from.z;
   const dist = Math.hypot(dx, dy, dz);
   if (dist < 0.35) return;
+  if (isBlocky()) blockyBeam(fx.ctx?.scene ?? fx.scene, from, to, opts?.color ?? { r: 0.25, g: 0.95, b: 1 }); // STYLE blocky: a glowing box beam
   dx /= dist;
   dy /= dist;
   dz /= dist;

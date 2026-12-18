@@ -894,6 +894,7 @@ export class WeaponMaterials {
       // The viewmodel is drawn with its own near plane; nothing about it should
       // write into the world's shadow cascades.
       m.shadowSide = THREE.FrontSide;
+      m.userData.weaponKey = key; // STYLE blocky: which flat colour to use
       // A weapon held at the shoulder sees maybe half the sky: the shooter's own
       // head, chest and arms block the rest, and the sight, the mount and the
       // magwell shade each other. Without this the gun samples the full bright

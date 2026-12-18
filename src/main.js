@@ -15,6 +15,9 @@ import { AudioSystem } from './audio/index.js';
 
 import { ModSystem, prepareModkit } from './modkit/index.js';
 
+import { applyBlockyHud } from './style/blocky/hud.js';
+import { applyLook } from './style/blocky/config.js';
+import { setStyle, isBlocky } from './style/index.js';
 import { installShotApi } from './dev/shots.js';
 import { prewarm } from './core/prewarm.js';
 
@@ -46,6 +49,11 @@ const config = createConfig({
 // MOD KIT: read and check the learner's mods/*.js BEFORE the game is built,
 // because the blasters and the locks depend on them. Never throws.
 config.modkit = await prepareModkit();
+
+// STYLE: "realistic" or "blocky". The address (?style=blocky) beats `style:` in mods/look.js (older kits: mods/game.js).
+setStyle(params.get('style') ?? config.modkit.look?.data?.style ?? config.modkit.game?.data?.style);
+config.style = isBlocky() ? 'blocky' : 'realistic';
+if (isBlocky()) { applyLook(config.modkit.look?.data); applyBlockyHud(); }
 
 const canvas = document.getElementById('game');
 
@@ -95,7 +103,7 @@ const shotApi = installShotApi(engine, { capture, lockstep });
 // lockstep in src/dev/shots.js; (2) `will-change: transform` on the compass strip
 // cached a composited-layer raster taken at a wall-clock-dependent moment — fixed
 // in src/ui/style.js.
-const warmup = params.get('prewarm') === '0' ? { ok: false, reason: 'disabled by ?prewarm=0' } : await prewarm(engine);
+const warmup = params.get('prewarm') === '0' || isBlocky() ? { ok: false, reason: isBlocky() ? 'blocky style has no heavy shaders' : 'disabled by ?prewarm=0' } : await prewarm(engine);
 console.info('[boot] prewarm', warmup);
 window.__PREWARM__ = warmup;
 

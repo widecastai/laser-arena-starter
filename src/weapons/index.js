@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isBlocky } from '../style/index.js';
 import { cloneUnpatched } from '../render/materialpatch.js';
 import { Rng } from '../core/rng.js';
 import { WeaponMaterials, ENV_OCCLUSION } from './materials.js';
@@ -184,7 +185,7 @@ export class WeaponSystem {
       model.id = id; // the viewmodel keys weapons by model.id
       model.base = base; // pistol hand pose follows the base, not the id
       const entry = this.viewmodel.addWeapon(model, def);
-      if (glow) tintWeapon(entry, glow);
+      if (glow && !isBlocky()) tintWeapon(entry, glow); // blocky: flat colours, no glow tint
       tris += entry.tris;
       this.states.set(id, {
         def,

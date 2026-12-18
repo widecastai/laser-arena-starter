@@ -106,7 +106,7 @@ export function checkGame(g) {
   if (!g || typeof g !== 'object') {
     return { ok: false, notes: ['I cannot find `export const game = { ... }` in mods/game.js. Did it get renamed?'], data };
   }
-  unknownKeys(notes, g, ['name', 'welcome', 'accent', 'accent2', 'good'], 'game');
+  unknownKeys(notes, g, ['name', 'welcome', 'accent', 'accent2', 'good', 'style'], 'game');
   if (textLen(notes, 'name:', g.name, RANGES.game.name)) data.name = g.name.trim();
   if (typeof g.welcome === 'string') {
     if (g.welcome.length > RANGES.game.welcome[1]) notes.push(`welcome: is ${g.welcome.length} letters. Keep it to 80 so players can read it.`);
@@ -116,6 +116,76 @@ export function checkGame(g) {
     if (g[k] === undefined) continue;
     if (isColour(g[k])) data[k] = g[k].trim();
     else notes.push(`${k}: "${g[k]}" is not a colour the game can read. Write # and 6 letters/numbers, like "#ff3366".`);
+  }
+  if (g.style !== undefined) {
+    if (g.style === 'realistic' || g.style === 'blocky') data.style = g.style;
+    else notes.push(`style: "${g.style}" is not a look the game knows. Write "realistic" or "blocky" (with the quotes).`);
+  }
+  return { ok: notes.length === 0, notes, data };
+}
+
+/* ------------------------------------------------------------------ */
+/* look.js (optional: only used by the blocky style)                   */
+/* ------------------------------------------------------------------ */
+
+export const LOOK_KEYS = ['style', 'sky', 'floor', 'walls', 'crates', 'crates2', 'gun', 'brightness', 'clouds', 'laserWidth', 'studs', 'labels', 'face', 'hud', 'crateWords'];
+
+/** What every look.js field means when it is left out (also the base for the "N changes" count). */
+export const LOOK_DEFAULTS = {
+  style: 'realistic', sky: '#8fd3ff', floor: '#7f94ad', walls: '#d9b98a', crates: '#f0892a', crates2: '#3f7fd0', gun: '#ff7a1a',
+  brightness: 1, clouds: 12, laserWidth: 0.07, studs: true, labels: true, face: true, hud: true,
+  crateWords: ['CRATE', 'BLOCK 6x6', 'TOY', 'ARENA'],
+};
+
+/** How many values in a clean look.js differ from the defaults (style does not count). */
+export function countLookChanges(data) {
+  let n = 0;
+  for (const k of Object.keys(LOOK_DEFAULTS)) {
+    if (k === 'style' || data[k] === undefined) continue;
+    const a = data[k], b = LOOK_DEFAULTS[k];
+    const same = Array.isArray(b) ? a.length === b.length && a.every((w, i) => w === b[i]) : typeof b === 'string' ? String(a).toLowerCase() === b.toLowerCase() : a === b;
+    if (!same) n++;
+  }
+  return n;
+}
+
+/** Clean, safe overrides for the blocky look. Wrong values are skipped with a friendly note; the game never stops. */
+export function checkLook(l) {
+  const notes = [];
+  const data = {};
+  if (!l || typeof l !== 'object') {
+    return { ok: false, notes: ['I cannot find `export const look = { ... }` in mods/look.js. Did it get renamed?'], data };
+  }
+  unknownKeys(notes, l, LOOK_KEYS, 'this file');
+  if (l.style !== undefined) {
+    if (l.style === 'realistic' || l.style === 'blocky') data.style = l.style;
+    else notes.push(`style: "${l.style}" is not a look the game knows. Write "realistic" or "blocky" (with the quotes).`);
+  }
+  for (const k of ['sky', 'floor', 'walls', 'crates', 'crates2', 'gun']) {
+    if (l[k] === undefined) continue;
+    if (isColour(l[k])) data[k] = l[k].trim();
+    else notes.push(`${k}: "${l[k]}" is not a colour the game can read. Write # and 6 letters/numbers, like "#ff8a1e".`);
+  }
+  const num = (k, lo, hi, why) => {
+    if (l[k] === undefined) return;
+    if (!isNum(l[k])) notes.push(`${k} must be a number without "quotes", from ${lo} to ${hi}.`);
+    else if (l[k] < lo || l[k] > hi) notes.push(`${k} ${l[k]} ${why} Choose ${lo}–${hi}.`);
+    else data[k] = l[k];
+  };
+  num('brightness', 0.5, 1.6, 'would make the arena too dark or washed out to see.');
+  num('clouds', 0, 30, 'would leave the sky empty or crowded.');
+  num('laserWidth', 0.03, 0.2, 'would make the beams invisible or as thick as a wall.');
+  for (const k of ['studs', 'labels', 'face', 'hud']) {
+    if (l[k] === undefined) continue;
+    if (typeof l[k] === 'boolean') data[k] = l[k];
+    else notes.push(`${k}: write true or false (no quotes).`);
+  }
+  if (l.crateWords !== undefined) {
+    const w = l.crateWords;
+    if (!Array.isArray(w) || !w.every((x) => typeof x === 'string')) notes.push('crateWords: needs a list of words in "quotes", like ["CRATE", "BOX"].');
+    else if (w.length > 8) notes.push('crateWords: keep it to 8 words.');
+    else if (w.some((x) => x.length > 10)) notes.push('crateWords: each word needs 10 letters or fewer so it fits on a crate.');
+    else data.crateWords = w.map((x) => x.trim()).filter(Boolean);
   }
   return { ok: notes.length === 0, notes, data };
 }

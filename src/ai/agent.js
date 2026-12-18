@@ -109,8 +109,12 @@ export class Agent {
     // MOD KIT: a tinted rival gets its own copy of the shared materials.
     const mats = opts.tint
       ? def.materials.map((m) => {
+          if (m.userData.noTint) return m; // blocky style: skin, boots and hat keep their colours
           const c = cloneUnpatched(m);
-          if (c.color) c.color.lerp(new THREE.Color(opts.tint), 0.55);
+          if (c.color) {
+            if (m.userData.tintFull) c.color.set(opts.tint); // blocky style: the shirt IS the player colour
+            else c.color.lerp(new THREE.Color(opts.tint), 0.55);
+          }
           return c;
         })
       : def.materials;

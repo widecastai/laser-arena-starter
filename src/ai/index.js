@@ -39,6 +39,8 @@
 
 import * as THREE from 'three';
 import { SoldierMaterials } from './textures.js';
+import { isBlocky } from '../style/index.js';
+import { buildBlockySoldier } from '../style/blocky/figure.js';
 import { buildSoldier, resolveMaterials, MATERIAL_SLOTS, VARIANTS } from './soldier.js';
 import { RIG } from './rig.js';
 import { NavGrid, CoverMap } from './nav.js';
@@ -374,7 +376,8 @@ export class AiSystem {
     let v = this._variants.get(name);
     if (!v) {
       const t0 = performance.now();
-      v = buildSoldier(name, { rng: this.rng.fork(), materials: this.materials });
+      // STYLE: the blocky look builds the soldier from boxes on the same skeleton.
+      v = (isBlocky() ? buildBlockySoldier : buildSoldier)(name, { rng: this.rng.fork(), materials: this.materials });
       this._variants.set(name, v);
       // Hand the new materials to render immediately rather than waiting for its
       // scene walk: they are all MeshStandardMaterial, so the patcher injects the
@@ -661,9 +664,10 @@ export class AiSystem {
   /** Grenade geometry + material. Built at prewarm, not on the first throw. */
   _ensureGrenade() {
     if (this._grenadeGeo) return;
-    this._grenadeGeo = new THREE.IcosahedronGeometry(0.045, 1);
+    // STYLE blocky: a bright red box you can see flying, not a dark ball
+    this._grenadeGeo = isBlocky() ? new THREE.BoxGeometry(0.1, 0.13, 0.1) : new THREE.IcosahedronGeometry(0.045, 1);
     this._grenadeMat = new THREE.MeshStandardMaterial({
-      color: 0x2c3226,
+      color: isBlocky() ? 0xe04a3a : 0x2c3226,
       roughness: 0.62,
       metalness: 0.85,
     });

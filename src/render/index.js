@@ -1,3 +1,5 @@
+import { isBlocky } from '../style/index.js';
+import { BlockyWorld } from '../style/blocky/world.js';
 import * as THREE from 'three';
 
 import { hdrTarget, blit } from './pass.js';
@@ -133,6 +135,7 @@ export class RenderSystem {
     this.qLevel = QUALITY_LEVEL[cfg.quality] ?? 3;
     this.rng = ctx.rng.fork();
     this.frame = 0;
+    this.blocky = isBlocky(); // STYLE: the blocky look skips the whole post-processing pipeline
 
     // ---- renderer -------------------------------------------------------
     const renderer = new THREE.WebGLRenderer({
@@ -869,6 +872,7 @@ export class RenderSystem {
     const pr = Math.min(globalThis.devicePixelRatio || 1, 1.5);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
+    if (this.blocky) { this.displaySize.width = this.screenSize.width = Math.floor(w * pr); this.displaySize.height = this.screenSize.height = Math.floor(h * pr); return; }
 
     const dw = Math.max(1, Math.floor(w * pr));
     const dh = Math.max(1, Math.floor(h * pr));
@@ -1270,6 +1274,16 @@ export class RenderSystem {
     const dt = Math.min(0.1, Math.max(1 / 480, ctx.time.dt || 1 / 60));
     this.frame++;
     renderer.info.reset();
+
+    if (this.blocky) {
+      // STYLE blocky: one plain draw, no shadows / AO / bloom / TAA (src/style/blocky/world.js)
+      ctx.camera.updateMatrixWorld();
+      ctx.viewCamera.updateMatrixWorld();
+      this.depthTexture = null; // particles then skip their soft-edge fade
+      this._blockyWorld ??= new BlockyWorld(ctx);
+      this._blockyWorld.render(renderer, ctx);
+      return;
+    }
 
     camera.updateMatrixWorld();
     viewCamera.updateMatrixWorld();

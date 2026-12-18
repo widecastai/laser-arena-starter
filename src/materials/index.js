@@ -202,6 +202,8 @@ export class MaterialSystem {
       dithering: true,
     });
     mat.name = matKey;
+    mat.userData.surfaceKey = key; // STYLE blocky: which flat colour to use
+    mat.userData.surfaceTint = opts.tint ?? null;
 
     if (set) {
       mat.map = set.albedo;

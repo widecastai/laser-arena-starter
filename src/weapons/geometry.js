@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isBlocky } from '../style/index.js';
+import { blockyPart } from '../style/blocky/weapon.js';
 
 /**
  * Procedural hard-surface geometry kit for the weapons.
@@ -68,6 +70,7 @@ export function blob(w, h, d, radius = 0.006, seg = 3) {
  * from rear to front (or any order); radius 0 closes the form.
  */
 export function latheZ(profile, seg = 24, phiStart = 0, phiLength = Math.PI * 2) {
+  if (isBlocky() && phiLength > 6) { seg = 4; phiStart = Math.PI / 4; } // STYLE blocky: round tubes become square ones
   const pts = [];
   for (let i = 0; i < profile.length; i++) {
     pts.push(new THREE.Vector2(Math.max(1e-5, profile[i][1]), profile[i][0]));
@@ -388,10 +391,12 @@ export class Assembly {
       g.applyMatrix4(_m4);
       if ((t.sx ?? 1) * (t.sy ?? 1) * (t.sz ?? 1) < 0) flipWinding(g);
     }
-    normalizeAttributes(g);
+    const gb = isBlocky() ? blockyPart(g) : g; // STYLE blocky: every part becomes a box (or is dropped if tiny)
+    if (!gb) return this;
+    normalizeAttributes(gb);
     let list = this.buckets.get(mat);
     if (!list) this.buckets.set(mat, (list = []));
-    list.push(g);
+    list.push(gb);
     return this;
   }
 

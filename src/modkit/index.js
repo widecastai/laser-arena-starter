@@ -12,13 +12,14 @@
  * proof line, NOT YET. Never kill / dead / blood / fail.
  */
 import * as THREE from 'three';
-import { loadMods } from './loader.js';
+import { loadMods, loadMod } from './loader.js';
 import * as R from './rules.js';
 import { LockPanel } from './panel.js';
 import { Duel } from './duel.js';
 import { StateLabels } from './labels.js';
 import { Hooks } from './hooks.js';
 import { laserRgb } from '../fx/util.js';
+import { getStyle } from '../style/index.js';
 
 /* global __BUILD_SHA__ */
 export const BUILD = typeof __BUILD_SHA__ === 'string' && __BUILD_SHA__ ? __BUILD_SHA__ : 'local';
@@ -34,6 +35,12 @@ export async function prepareModkit() {
   if (!game.data) game.data = R.checkGame({}).data;
   // A broken game.js keeps the default name and colours.
   if (bad('game')) game.data = { name: 'Laser Arena', welcome: '', accent: '#2ee6ff', accent2: '#ff4fd8', good: '#7dff8a' };
+
+  // mods/look.js holds the look of the game (style: + colours): missing = defaults, broken = a note in the Locks panel, never a stop.
+  const lf = await loadMod('look');
+  const lookMissing = lf.error && lf.error.line == null;
+  if (lf.error && !lookMissing) loaded.errors.push(lf.error);
+  const look = lf.error ? { ok: lookMissing, ran: false, notes: [], data: {} } : { ...R.checkLook(lf.mod.look), ran: true };
 
   const armory = bad('weapons') ?? R.checkArmory(f.weapons.mod.armory);
   const armoryOpen = armory.ok;
@@ -77,6 +84,7 @@ export async function prepareModkit() {
     errors: loaded.errors,
     files: f,
     game,
+    look,
     armory,
     mine,
     twin,
@@ -177,9 +185,28 @@ export class ModSystem {
 
     // Welcome line, then the panel opens by itself once so nobody is lost.
     this.panel.toast(g.welcome || `Welcome to ${g.name}!`, 6);
-    if (this.kit.errors.length || !this.kit.armoryOpen) this.panel.open();
+    if (this.kit.errors.length || !this.kit.armoryOpen || (this.kit.look.ran && !this.kit.look.ok)) this.panel.open(); // a wrong value in look.js opens the panel too
 
     window.__MODKIT__ = this;
+  }
+
+  /**
+   * LOOK: <style> · sky #… · crates #… · N changes   (N = values that differ from the defaults).
+   * Only when mods/look.js ran clean. A style forced by ?style= (the Look button) says "(preview)".
+   */
+  lookLine() {
+    const l = this.kit.look;
+    if (!l.ran || !l.ok) return null;
+    const hex = (c) => {
+      let h = String(c).trim().slice(1).toUpperCase();
+      if (h.length === 3) h = [...h].map((x) => x + x).join('');
+      return '#' + h;
+    };
+    const d = l.data, D = R.LOOK_DEFAULTS;
+    const fileStyle = d.style ?? this.kit.game.data.style ?? D.style;
+    const shown = getStyle();
+    const preview = shown !== fileStyle ? ' (preview)' : '';
+    return `LOOK: ${shown}${preview} · sky ${hex(d.sky ?? D.sky)} · crates ${hex(d.crates ?? D.crates)} · ${R.countLookChanges(d)} change${R.countLookChanges(d) === 1 ? '' : 's'}`;
   }
 
   /** Every proof line that exists right now, newest first per kind. */
@@ -187,6 +214,8 @@ export class ModSystem {
     const k = this.kit, h = this.hooks;
     const line = (b) => `UNLOCKED: ${b.data.name} · DMG ${b.data.damage} · RPM ${b.data.rpm} · DPS ${b.data.dps}`;
     const out = [this.proof.game];
+    const lk = this.lookLine();
+    if (lk) out.push(lk);
     if (k.armory.ok) out.push(line(k.armory));
     // the hook's proof rides on the line of the blaster / wave / room it belongs to
     if (k.mine.ok) out.push(line(k.mine) + (h?.proof('onHit') ?? ''));
