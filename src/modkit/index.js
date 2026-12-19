@@ -26,7 +26,41 @@ export const BUILD = typeof __BUILD_SHA__ === 'string' && __BUILD_SHA__ ? __BUIL
 
 const untouched = (b) => b && typeof b === 'object' && !b.name && !b.damage && !b.rpm && !b.magSize;
 
+/**
+ * Safety net: prepareModkit never throws. If anything in it goes wrong (a strange mod file),
+ * the game starts with no mods and the Locks panel shows the problem in plain English.
+ */
 export async function prepareModkit() {
+  try {
+    return await prepareModkitUnsafe();
+  } catch (err) {
+    console.error('MODKIT ⚠ the mod files could not be read', err);
+    return fallbackKit(err);
+  }
+}
+
+/** A kit with every station locked, the default look and one message explaining what went wrong. */
+export function fallbackKit(err) {
+  const raw = String(err?.message ?? err ?? 'unknown problem');
+  const text = `Your mod files could not be read, so the game started with no mods. The problem: ${raw}. Check your files in mods/ for a missing quote " or comma, then fix, Commit, wait and reload.`;
+  const locked = (note) => ({ ok: false, notes: [note] });
+  const off = 'Locked because a mod file could not be read. See the red message at the top.';
+  const err1 = { file: 'mods/', line: null, text, raw };
+  return {
+    build: BUILD,
+    errors: [err1],
+    files: { game: {}, weapons: {}, enemies: {}, online: {} },
+    game: { ok: true, notes: [], data: { name: 'Laser Arena', welcome: '', accent: '#2ee6ff', accent2: '#ff4fd8', good: '#7dff8a' } },
+    look: { ok: true, ran: false, notes: [], data: {} },
+    armory: locked(off), mine: { ok: false, empty: true, notes: [] }, twin: { ok: false, absent: true, notes: [] },
+    rivals: locked(off), online: locked(off),
+    armoryOpen: false, rivalsOpen: false, onlineOpen: false,
+    nettest: false, practiceRivals: false,
+    weaponPlan: [{ id: 'rifle', key: null, base: 'rifle', glow: '#2ee6ff' }],
+  };
+}
+
+async function prepareModkitUnsafe() {
   const loaded = await loadMods();
   const f = loaded.files;
   const bad = (n) => (f[n].error ? { ok: false, notes: [f[n].error.text], fileError: f[n].error } : null);
@@ -185,9 +219,23 @@ export class ModSystem {
 
     // Welcome line, then the panel opens by itself once so nobody is lost.
     this.panel.toast(g.welcome || `Welcome to ${g.name}!`, 6);
-    if (this.kit.errors.length || !this.kit.armoryOpen || (this.kit.look.ran && !this.kit.look.ok)) this.panel.open(); // a wrong value in look.js opens the panel too
+    // Rivals NOT YET after a changed enemies.js: open the panel and flash the Rivals card (the red rule lines are on top).
+    const rivalsChanged = this._enemiesChanged();
+    if (rivalsChanged) { this.rivalsFlash = true; this.panel.toast('Rivals: NOT YET. Open the Rivals card and read the red lines.', 8); }
+    if (this.kit.errors.length || !this.kit.armoryOpen || (this.kit.look.ran && !this.kit.look.ok) || rivalsChanged) this.panel.open(); // a wrong value in look.js opens the panel too
 
     window.__MODKIT__ = this;
+  }
+
+  /** True when mods/enemies.js is different from the last load and Rivals is still locked (armory open). Remembers the text. */
+  _enemiesChanged() {
+    const src = this.kit.files?.enemies?.source;
+    if (typeof src !== 'string') return false;
+    let h = 0;
+    for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0;
+    let before = null;
+    try { before = localStorage.getItem('mk-enemies-hash'); localStorage.setItem('mk-enemies-hash', String(h)); } catch { /* private mode: no memory */ }
+    return before !== null && before !== String(h) && this.kit.armoryOpen && !this.kit.rivalsOpen;
   }
 
   /**

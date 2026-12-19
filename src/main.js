@@ -13,7 +13,7 @@ import { AiSystem } from './ai/index.js';
 import { UiSystem } from './ui/index.js';
 import { AudioSystem } from './audio/index.js';
 
-import { ModSystem, prepareModkit } from './modkit/index.js';
+import { ModSystem, prepareModkit, fallbackKit } from './modkit/index.js';
 
 import { applyBlockyHud } from './style/blocky/hud.js';
 import { applyLook } from './style/blocky/config.js';
@@ -48,7 +48,13 @@ const config = createConfig({
 
 // MOD KIT: read and check the learner's mods/*.js BEFORE the game is built,
 // because the blasters and the locks depend on them. Never throws.
-config.modkit = await prepareModkit();
+// A throw here used to leave a BLACK screen: now any problem means "no mods" plus a message in the Locks panel.
+try {
+  config.modkit = await prepareModkit();
+} catch (err) {
+  console.error('MODKIT ⚠ the mod files could not be read', err);
+  config.modkit = fallbackKit(err);
+}
 
 // STYLE: "realistic" or "blocky". The address (?style=blocky) beats `style:` in mods/look.js (older kits: mods/game.js).
 setStyle(params.get('style') ?? config.modkit.look?.data?.style ?? config.modkit.game?.data?.style);

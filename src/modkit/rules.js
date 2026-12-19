@@ -277,6 +277,18 @@ export function checkRivals(mod) {
   if (!Array.isArray(rivals)) return { ok: false, notes: ['I cannot find `export const rivals = [ ... ]` in mods/enemies.js.'] };
   if (!Array.isArray(waves)) return { ok: false, notes: ['I cannot find `export const waves = [ ... ]` in mods/enemies.js.'] };
   let ok = true;
+  // The two wave RULES come first and always run, even when other things are wrong, so a learner always sees them.
+  const rule = [];
+  const wc = W.waves;
+  if (waves.length < wc[0] || waves.length > wc[1]) {
+    rule.push(`You have ${waves.length} wave${waves.length === 1 ? '' : 's'}. Make ${wc[0]} to ${wc[1]}.`);
+  }
+  const firstW = waves[0]?.count, lastW = waves[waves.length - 1]?.count;
+  if (waves.length >= 2 && isNum(firstW) && isNum(lastW) && lastW <= firstW && (firstW > 0 || lastW > 0)) {
+    rule.push(`Last wave (${lastW} rivals) must have MORE rivals than wave 1 (${firstW}).`);
+  }
+  if (rule.length) ok = false;
+  notes.push(...rule);
   if (rivals.length < R.types[0] || rivals.length > R.types[1]) {
     notes.push(`You have ${rivals.length} rival types. Make ${R.types[0]}–${R.types[1]} so each one is easy to tell apart.`);
     ok = false;
@@ -330,8 +342,7 @@ export function checkRivals(mod) {
   });
 
   if (waves.length < W.waves[0] || waves.length > W.waves[1]) {
-    notes.push(`You have ${waves.length} waves. Make ${W.waves[0]}–${W.waves[1]}: a curve needs a start, a middle and a peak.`);
-    ok = false;
+    ok = false; // already reported first (rule notes)
   }
   let total = 0;
   const cleanWaves = [];
@@ -353,18 +364,13 @@ export function checkRivals(mod) {
     if (good) { total += w.count; cleanWaves.push({ rival: w.rival, count: w.count, delay: w.delay }); }
     ok = ok && good;
   });
-  if (ok && cleanWaves.length >= 2 && cleanWaves[cleanWaves.length - 1].count <= cleanWaves[0].count) {
-    const n = cleanWaves.length;
-    notes.push(`wave ${n} (${cleanWaves[n - 1].count} rivals) must have more rivals than wave 1 (${cleanWaves[0].count}). A difficulty curve climbs: easy start, harder end.`);
-    ok = false;
-  }
   if (ok && total > W.total[1]) {
     notes.push(`All waves together have ${total} rivals. Keep the total to ${W.total[1]} so the game stays smooth.`);
     ok = false;
   }
   const r = reasonNote(mod.reason, 'rivals and waves');
   if (r) { notes.push(r); ok = false; }
-  if (!ok) return { ok, notes };
+  if (!ok) return { ok, notes, firstN: rule.length };
   return { ok, notes, data: { rivals: clean, waves: cleanWaves } };
 }
 

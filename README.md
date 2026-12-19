@@ -19,6 +19,8 @@ Nothing else needs to change.
 
 If a file has a typo, the game still starts and tells you the file and the line to check.
 
+**Asking ChatGPT for help?** `HOOKS.md` (in this repo) is the list to paste into ChatGPT: it tells ChatGPT every tool you can use, like `api.heal` or `api.freeze`.
+
 **Controls:** click the game to play · WASD move · mouse aim · left click fire · right click aim ·
 R reload · 1 2 3 4 blasters · L locks · Esc pause.
 

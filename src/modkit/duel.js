@@ -143,7 +143,9 @@ export class Duel {
       inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.join(inp.value); });
       if (this.offerLocal && !this.local) {
         const lo = el('button', 'mk-b', row, 'Local duel');
+        lo.title = 'Same browser only: open a NEW TAB of THIS SAME browser (not Safari + Chrome).';
         lo.addEventListener('click', () => this.setLocal(true));
+        el('span', 'mk-how', row, 'Local duel = SAME browser only (new tabs of this one browser, not Safari + Chrome).');
       } else if (this.local) {
         const on = el('button', 'mk-b ghost', row, 'Use online rooms');
         on.addEventListener('click', () => this.setLocal(false));
@@ -159,7 +161,7 @@ export class Duel {
   setLocal(on) {
     this.local = on;
     this.msg = on
-      ? 'Local duel: open this game in more tabs of the same browser (up to 4). Host a local room in one tab, type its code in the others and press Join local.'
+      ? 'Local duel works ONLY in the SAME browser. Open a NEW TAB of THIS SAME browser (not Safari + Chrome: two different browsers cannot see each other). Up to 4 tabs. Host a local room in one tab, type its code in the other tabs and press Join local.'
       : '';
     this.sys.panel.refresh();
   }
@@ -167,13 +169,13 @@ export class Duel {
   statusText() {
     if (this.msg && this.state === 'idle') return this.msg;
     if (this.state === 'starting') return 'Making your room…';
-    if (this.state === 'hosting') return `Room code ${this.code} · waiting for friends (2 to ${this.maxPlayers} players). Share the code only with people you know.`;
+    if (this.state === 'hosting') return `Room code ${this.code} · waiting for friends (2 to ${this.maxPlayers} players). ${this.local ? 'They must open a NEW TAB of THIS SAME browser (not Safari + Chrome). ' : ''}Share the code only with people you know.`;
     if (this.state === 'joining') return `Joining room ${this.code}… ${Math.round((performance.now() - (this._joinAt ?? performance.now())) / 1000)} s (at most ${JOIN_LIMIT_S} s)`;
     if (this.state === 'live') {
       const open = this.isHost && this.count < this.maxPlayers ? ` · code ${this.code} still open` : '';
       return `Room ${this.code} · ${this.count} players · ${this._board()} · first to ${this.tagsToWin} tags · ping ${this.ping ?? '…'} ms${this.local ? ' · LOCAL' : ''}${open}`;
     }
-    return `Host a room, or type a friend's room code and press Join. 2 to ${this.maxPlayers} players; tabs on one computer work too.`;
+    return `Host a room, or type a friend's room code and press Join. 2 to ${this.maxPlayers} players. Tabs of the SAME browser work too (Local duel).`;
   }
 
   async _transport() {
@@ -255,14 +257,14 @@ export class Duel {
     clearTimeout(this._joinTimer);
     if (type === 'no-welcome') this.msg = `NOT YET: room ${this.code} answered, but the host's game did not let you in within ${JOIN_LIMIT_S} s. The host keeps the game tab open and in front; then press Join again.`;
     else if (type === 'join-timeout') this.msg = this.local
-      ? `NOT YET: no local room ${this.code} answered within ${JOIN_LIMIT_S} s. All tabs must be in the same browser on this computer.`
-      : `NOT YET: room ${this.code} did not answer within ${JOIN_LIMIT_S} s. Check the code with the host. If it is right, your network may block online duels: press Local duel to play in tabs on this computer.`;
+      ? `NOT YET: no local room ${this.code} answered within ${JOIN_LIMIT_S} s. Every tab must be in the SAME browser on this computer. Open a NEW TAB of THIS SAME browser (not Safari + Chrome).`
+      : `NOT YET: room ${this.code} did not answer within ${JOIN_LIMIT_S} s. Check the code with the host. If it is right, your network may block online duels: press Local duel to play in tabs of the SAME browser on this computer (open a NEW TAB of THIS SAME browser, not Safari + Chrome).`;
     else if (type === 'room-full') this.msg = `NOT YET: room ${this.code} is full (${this.maxPlayers} players). Ask the host, or host your own room.`;
     else if (type === 'peer-unavailable') this.msg = `NOT YET: no room called ${this.code}. Check the code with the host.`;
     else if (type === 'unavailable-id') this.msg = 'NOT YET: that room code is busy. Press Host a room again.';
-    else if (this.local) this.msg = 'NOT YET: the local room did not answer. All tabs must be in the same browser on this computer.';
-    else if (type === 'network' || type === 'server-error' || type === 'socket-error') this.msg = 'NOT YET: cannot reach the room server. Your network may block online duels. Press Local duel to play in tabs on this computer.';
-    else this.msg = 'NOT YET: the connection did not open. Your network may block online duels. Press Local duel to play in tabs on this computer.';
+    else if (this.local) this.msg = 'NOT YET: the local room did not answer. Every tab must be in the SAME browser on this computer. Open a NEW TAB of THIS SAME browser (not Safari + Chrome).';
+    else if (type === 'network' || type === 'server-error' || type === 'socket-error') this.msg = 'NOT YET: cannot reach the room server. Your network may block online duels. Press Local duel to play in tabs of the SAME browser on this computer (open a NEW TAB of THIS SAME browser, not Safari + Chrome).';
+    else this.msg = 'NOT YET: the connection did not open. Your network may block online duels. Press Local duel to play in tabs of the SAME browser on this computer (open a NEW TAB of THIS SAME browser, not Safari + Chrome).';
     if (!this.local && !['peer-unavailable', 'unavailable-id', 'room-full', 'no-welcome'].includes(type)) this.offerLocal = true;
     console.warn('[duel]', type || e?.message || e);
   }

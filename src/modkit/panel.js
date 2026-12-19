@@ -45,6 +45,10 @@ const CSS = `
 .mk-tag.no { background:var(--mk-accent2); color:#0a0a0a; }
 .mk-tag.yes { background:var(--mk-good); color:#0a0a0a; }
 .mk-st li.more { opacity:.7; list-style:none; }
+.mk-st li.rule { list-style:none; margin:6px 0 6px -18px; padding:7px 10px; background:rgba(255,45,100,.2); border-left:4px solid #ff2d64; border-radius:4px; color:#ffd3df; font-weight:700; }
+.mk-st li.rule::before { content:'⛔  '; }
+@keyframes mk-ring { 0%,100% { box-shadow:0 0 0 0 rgba(255,45,100,0); } 50% { box-shadow:0 0 0 4px rgba(255,45,100,.9); } }
+.mk-st.mk-ring { animation:mk-ring .7s ease-in-out 4; }
 .mk-how { margin:6px 0 2px; color:rgba(214,227,234,.75); font:500 14px/1.45 Inter,Arial,sans-serif; }
 .mk-st ul { margin:6px 0 0 18px; }
 .mk-st li { margin:3px 0; font:500 14px/1.45 Inter,Arial,sans-serif; }
@@ -187,8 +191,10 @@ export class LockPanel {
       if (notes.length) {
         // R01-12 / MK-R19: a locked card stays short (3 notes), so the proof box stays on screen
         const ul = el('ul', null, box);
-        for (const n of notes.slice(0, MAX_NOTES)) el('li', 'no', ul, n);
-        if (notes.length > MAX_NOTES) el('li', 'more', ul, `…and ${notes.length - MAX_NOTES} more. Fix these first, or copy them all.`);
+        // the rule notes (res.firstN, e.g. the number of waves) come first, in red/pink, and are never cut off
+        const first = res.firstN ?? 0, shown = Math.max(MAX_NOTES, first);
+        notes.slice(0, shown).forEach((n, i) => el('li', i < first ? 'rule' : 'no', ul, n));
+        if (notes.length > shown) el('li', 'more', ul, `…and ${notes.length - shown} more. Fix these first, or copy them all.`);
         // MK-R17: one Copy button per locked card (all its notes, with the file name)
         const row = el('div', 'mk-row', box);
         const c = el('button', 'mk-b ghost', row, 'Copy these notes');
@@ -288,7 +294,7 @@ export class LockPanel {
       t.dataset.station = 'nettest';
       const h = el('h3', null, t);
       el('span', null, h, '🧪 Test room');
-      el('p', 'mk-how', t, 'Only a test: can two tabs of this laptop meet? Host a room in one tab, type its code in the other tab and press Join. Your Online duel unlocks in class.');
+      el('p', 'mk-how', t, 'Only a test: can two tabs of the SAME browser on this laptop meet? Open a NEW TAB of THIS SAME browser (not Safari + Chrome), host a room in one tab, type its code in the other tab and press Join. Your Online duel unlocks in class.');
       sys.duel.renderControls(t, el);
     }
 
@@ -314,6 +320,7 @@ export class LockPanel {
 
     // Station 2 · Rivals
     const rv = this._station(card, 'rivals', 'Rivals', k.rivals, k.rivalsOpen);
+    if (sys.rivalsFlash && !k.rivalsOpen) { rv.classList.add('mk-ring'); rv.scrollIntoView?.({ block: 'nearest' }); sys.rivalsFlash = false; }
     if (k.rivalsOpen) {
       const ul = el('ul', null, rv);
       for (const x2 of k.rivals.data.rivals) {
